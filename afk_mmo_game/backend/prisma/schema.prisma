@@ -1,0 +1,151 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  username  String   @unique
+  hash      String
+  player    Player?
+}
+
+model Player {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+  name          String
+  level         Int      @default(1)
+  xp            Int      @default(0)
+  gold          Int      @default(0)
+  str           Int      @default(1)
+  agi           Int      @default(1)
+  intStat       Int      @default(1)
+  vit           Int      @default(1)
+  lck           Int      @default(1)
+  unspentPoints Int      @default(0)
+  lastActiveAt  DateTime @default(now())
+  power         Int      @default(0)
+  guildMember   GuildMember?
+  inventory     InventoryItem[]
+  loadout       Loadout?
+}
+
+model Guild {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  createdAt DateTime      @default(now())
+  members   GuildMember[]
+  hallLevel Int           @default(1)
+  bankGold  Int           @default(0)
+}
+
+model GuildMember {
+  id       String   @id @default(cuid())
+  guildId  String
+  playerId String   @unique
+  role     GuildRole @default(MEMBER)
+  contrib  Int      @default(0)
+
+  guild    Guild    @relation(fields: [guildId], references: [id])
+  player   Player   @relation(fields: [playerId], references: [id])
+}
+
+enum GuildRole { LEADER OFFICER MEMBER }
+
+model Boss {
+  id          String   @id @default(cuid())
+  name        String
+  tier        Int      @default(1)
+  baseHP      Int
+  baseATK     Int
+  lootTableId String
+  lootTable   LootTable @relation(fields: [lootTableId], references: [id])
+}
+
+model RaidInstance {
+  id         String   @id @default(cuid())
+  guildId    String?
+  bossId     String
+  type       RaidType
+  hp         Int
+  startedAt  DateTime @default(now())
+  endsAt     DateTime
+  state      RaidState @default(ACTIVE)
+
+  guild      Guild?    @relation(fields: [guildId], references: [id])
+  boss       Boss      @relation(fields: [bossId], references: [id])
+  logs       CombatLog[]
+}
+
+enum RaidType { WORLD GUILD }
+enum RaidState { ACTIVE SUCCESS FAIL EXPIRED }
+
+model CombatLog {
+  id        String   @id @default(cuid())
+  raidId    String
+  playerId  String
+  timestamp DateTime @default(now())
+  dmg       Int
+
+  raid      RaidInstance @relation(fields: [raidId], references: [id])
+  player    Player       @relation(fields: [playerId], references: [id])
+}
+
+model ItemDef {
+  id        String   @id @default(cuid())
+  slot      ItemSlot
+  name      String
+  rarity    Rarity
+  minRoll   Int
+  maxRoll   Int
+  affixPool String[]
+}
+
+enum ItemSlot { WEAPON HELM CHEST LEGS BOOTS RING AMULET }
+enum Rarity { COMMON UNCOMMON RARE EPIC LEGENDARY MYTHIC }
+
+model InventoryItem {
+  id        String   @id @default(cuid())
+  playerId  String
+  itemDefId String
+  roll      Int
+  affixes   Json
+  equipped  Boolean @default(false)
+
+  player    Player   @relation(fields: [playerId], references: [id])
+  itemDef   ItemDef  @relation(fields: [itemDefId], references: [id])
+}
+
+model Loadout {
+  id       String   @id @default(cuid())
+  playerId String   @unique
+  weaponId String?
+  helmId   String?
+  chestId  String?
+  legsId   String?
+  bootsId  String?
+  ringId   String?
+  amuletId String?
+  player   Player   @relation(fields: [playerId], references: [id])
+}
+
+model LootTable {
+  id      String     @id @default(cuid())
+  entries LootEntry[]
+}
+
+model LootEntry {
+  id          String @id @default(cuid())
+  lootTableId String
+  itemDefId   String
+  weight      Int
+
+  lootTable   LootTable @relation(fields: [lootTableId], references: [id])
+  itemDef     ItemDef   @relation(fields: [itemDefId], references: [id])
+}
